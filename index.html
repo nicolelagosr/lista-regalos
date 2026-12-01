@@ -27,7 +27,7 @@ window.CONFIG = {
 --line:light-dark(#d9d5ea,#3a3750);--surf:light-dark(#ffffff,#211f2c);
 --pri:light-dark(#4527a0,#c9bbff);--onpri:light-dark(#ffffff,#17161f);
 --lav:light-dark(#ece7ff,#2c2742);--mint:light-dark(#daf3e6,#1f3329);--peach:light-dark(#ffe4d6,#3a2a23);--butter:light-dark(#fff2bf,#38331d);
---danger:light-dark(#a3122a,#ffb3be);--focus:light-dark(#1b1a2e,#fff)}
+--danger:light-dark(#a3122a,#ffb3be);--ok:light-dark(#14532d,#86efac);--okbg:light-dark(#dcfce7,#163323);--focus:light-dark(#1b1a2e,#fff)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip}
@@ -94,6 +94,14 @@ input:focus{border-color:var(--pri)}
 .toast{position:fixed;left:16px;right:16px;bottom:84px;z-index:9;background:var(--ink);color:var(--bg);padding:12px 16px;border-radius:12px;font-weight:700;text-align:center;opacity:0;pointer-events:none;transition:opacity .2s}
 .toast.on{opacity:1}
 [hidden]{display:none!important}
+.card.done .pic>img,.card.done .pic>svg,.card.done .pic>.dom{opacity:.45;filter:grayscale(.7)}
+.badge{position:absolute;top:10px;left:10px;z-index:1;background:#14532d;color:#fff;font-weight:800;font-size:15px;padding:6px 12px;border-radius:999px}
+.check{width:100%;min-height:44px;display:flex;align-items:center;justify-content:center;gap:8px;padding:8px 12px;border-radius:12px;border:2px solid var(--line);background:transparent;font-weight:800;font-size:15px;cursor:pointer;color:var(--ink)}
+.check[aria-pressed=true]{background:var(--okbg);border-color:var(--ok);color:var(--ok)}
+.check .box{width:20px;height:20px;border:2px solid currentColor;border-radius:6px;display:grid;place-items:center;font-size:14px;line-height:1;flex:none}
+.me{margin:10px 0 0;font-size:15px;color:var(--mute)}
+.link{background:none;border:0;padding:8px 4px;min-height:44px;color:var(--pri);font-weight:800;font-size:15px;cursor:pointer;text-decoration:underline}
+.secret{background:var(--butter);color:var(--ink);border-radius:12px;padding:10px 14px;font-size:15px;margin:0 0 14px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 @media(min-width:520px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}h1{font-size:36px}}
 @media(min-width:720px){dialog{max-width:520px;margin:auto;border-radius:22px}.toast{left:50%;right:auto;transform:translateX(-50%);bottom:24px}.wrap,.chips{padding-inline:24px}}
@@ -105,7 +113,8 @@ input:focus{border-color:var(--pri)}
 <body>
 <header class="wrap">
   <h1>Lista de regalos</h1>
-  <p class="sub">Cada persona anota lo que le gustaría recibir. Todes pueden ver y editar.</p>
+  <p class="sub">Cada persona anota lo que le gustaría recibir. Todes pueden ver, editar y marcar lo que ya compraron.</p>
+  <p class="me" id="me" hidden></p>
 </header>
 <nav aria-label="Personas"><div class="chips" id="chips"></div></nav>
 <main class="wrap">
@@ -150,6 +159,16 @@ input:focus{border-color:var(--pri)}
   </form>
 </dialog>
 
+<dialog id="wdlg" aria-labelledby="wtitle">
+  <form class="sheet" id="wform" novalidate>
+    <h2 id="wtitle">¿Quién eres?</h2>
+    <p class="hint" style="font-size:16px">Así no verás lo que otras personas ya te compraron, y quedará registrado quién compró cada regalo.</p>
+    <label>Elige tu nombre<select id="wsel" style="min-height:48px;padding:10px 14px;border:2px solid var(--line);border-radius:12px;background:var(--bg);font-size:17px;color:var(--ink)"></select></label>
+    <label id="wotherl" hidden>Tu nombre<input type="text" id="wother" maxlength="60" autocomplete="off"></label>
+    <div class="sacts"><button type="button" class="btn sec" id="wskip">Ahora no</button><button type="submit" class="btn">Listo</button></div>
+  </form>
+</dialog>
+
 <dialog id="cdlg" aria-labelledby="cmsg">
   <div class="sheet"><h2 id="cmsg"></h2><div class="sacts"><button class="btn sec" id="cno">Cancelar</button><button class="btn danger" id="cyes">Eliminar</button></div></div>
 </dialog>
@@ -165,6 +184,8 @@ const IC={edit:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strok
 del:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>',
 gift:'<svg viewBox="0 0 24 24" fill="none" stroke="#1b1a2e" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="9" width="18" height="12" rx="2"/><path d="M3 13h18M12 9v12M12 9c-2-4-6-4-6-1.5S10 9 12 9zm0 0c2-4 6-4 6-1.5S14 9 12 9z"/></svg>'};
 const BUCKET='regalos';
+let me=load('regalos-yo')||'',whoCb=null;
+const norm=t=>String(t||'').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 let sb=null,people=[],gifts=[],filter='all',cur=null,newBlob=null,newURL=null,dropImg=false,renaming=null;
 
 function store(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch{}}
@@ -196,7 +217,7 @@ $('#kform').addEventListener('submit',async e=>{
   e.preventDefault();const k=$('#kval').value.trim();if(!k)return;
   const b=$('#kbtn');b.disabled=true;b.textContent='Revisando…';
   try{
-    if(await checkKey(k)){store('regalos-clave',k);$('#kdlg').close();await refresh(true)}
+    if(await checkKey(k)){store('regalos-clave',k);$('#kdlg').close();await refresh(true);if(!me&&people.length)openWho()}
     else $('#kerr').textContent='Esa clave no es correcta.';
   }catch(err){console.error(err);$('#kerr').textContent='No se pudo conectar. Revisa la configuración o tu internet.'}
   finally{b.disabled=false;b.textContent='Entrar'}
@@ -220,13 +241,17 @@ function renderChips(){
   const b=(id,l)=>`<button class="chip" data-f="${esc(id)}" aria-pressed="${filter===id}">${esc(l)}</button>`;
   $('#chips').innerHTML=b('all','Todes')+people.map(p=>b(p.id,p.nombre)).join('')+(sb?'<button class="chip add" id="addp">+ Persona</button>':'');
   $('#fab').hidden=!sb||!people.length;
+  const m=$('#me');m.hidden=!sb;
+  m.innerHTML=me?`Estás como <b>${esc(me)}</b> <button class="link" id="mechg">Cambiar</button>`:'<button class="link" id="mechg">¿Quién eres? Elige tu nombre</button>';
 }
-function card(g,i){
+function card(g,i,hide){
+  const done=!hide&&g.comprado;
   const img=okImg(g.img_url);const h=g.link?host(g.link):'';
-  const pic=`<div class="pic" style="background:${tone(i)}">${img?`<img src="${esc(img)}" alt="Foto de ${esc(g.nombre)}" loading="lazy">`:(h?`<span class="dom">${esc(h)}</span>`:IC.gift)}</div>`;
+  const pic=`<div class="pic" style="background:${tone(i)}">${done?'<span class="badge">✓ Comprado</span>':''}${img?`<img src="${esc(img)}" alt="Foto de ${esc(g.nombre)}" loading="lazy">`:(h?`<span class="dom">${esc(h)}</span>`:IC.gift)}</div>`;
   const price=typeof g.precio==='number'?`<div class="price">${esc(clp.format(g.precio))}</div>`:'<div class="price none">Sin precio</div>';
-  const buy=g.link&&/^https:\/\//.test(g.link)?`<a class="btn buy" href="${esc(g.link)}" target="_blank" rel="noopener noreferrer">Ver en tienda<span class="sr"> (abre en otra pestaña)</span> ↗</a>`:'<span style="flex:1"></span>';
-  return `<article class="card">${pic}<div class="body"><h3>${esc(g.nombre)}</h3>${price}${g.nota?`<p class="note">${esc(g.nota)}</p>`:''}<div class="cacts">${buy}<button class="icon" data-edit="${esc(g.id)}" aria-label="Editar ${esc(g.nombre)}">${IC.edit}</button><button class="icon" data-del="${esc(g.id)}" aria-label="Eliminar ${esc(g.nombre)}">${IC.del}</button></div></div></article>`;
+  const buy=!done&&g.link&&/^https:\/\//.test(g.link)?`<a class="btn buy" href="${esc(g.link)}" target="_blank" rel="noopener noreferrer">Ver en tienda<span class="sr"> (abre en otra pestaña)</span> ↗</a>`:'<span style="flex:1"></span>';
+  const chk=hide?'':`<button class="check" data-buy="${esc(g.id)}" aria-pressed="${!!g.comprado}"><span class="box" aria-hidden="true">${g.comprado?'✓':''}</span>${g.comprado?'Comprado'+(g.comprado_por?' por '+esc(g.comprado_por):''):'Marcar como comprado'}</button>`;
+  return `<article class="card${done?' done':''}">${pic}<div class="body"><h3>${esc(g.nombre)}</h3>${price}${g.nota?`<p class="note">${esc(g.nota)}</p>`:''}<div class="cacts">${chk}${buy}<button class="icon" data-edit="${esc(g.id)}" aria-label="Editar ${esc(g.nombre)}">${IC.edit}</button><button class="icon" data-del="${esc(g.id)}" aria-label="Eliminar ${esc(g.nombre)}">${IC.del}</button></div></div></article>`;
 }
 function render(){
   renderChips();
@@ -235,11 +260,13 @@ function render(){
   if(!people.length){L.innerHTML='<div class="empty"><b>Aún no hay nadie en la lista</b><p>Empieza agregando a la primera persona.</p><button class="btn" data-addp>+ Agregar persona</button></div>';return}
   const shown=filter==='all'?people:people.filter(p=>p.id===filter);
   L.innerHTML=shown.map(p=>{
-    const pi=people.indexOf(p);const mine=gifts.filter(g=>g.persona_id===p.id);
+    const pi=people.indexOf(p);const hide=!!me&&norm(me)===norm(p.nombre);
+    const mine=gifts.filter(g=>g.persona_id===p.id).sort((a,b)=>hide?0:(!!a.comprado)-(!!b.comprado));
+    const nb=mine.filter(g=>g.comprado).length;
     return `<section class="person" aria-labelledby="h-${esc(p.id)}"><div class="phead"><span class="av" style="background:${tone(pi)}" aria-hidden="true">${esc((p.nombre||'?').trim().charAt(0).toUpperCase())}</span>
-    <div class="pname"><h2 id="h-${esc(p.id)}">${esc(p.nombre)}</h2><span>${mine.length} ${mine.length===1?'regalo':'regalos'}</span></div>
+    <div class="pname"><h2 id="h-${esc(p.id)}">${esc(p.nombre)}</h2><span>${mine.length} ${mine.length===1?'regalo':'regalos'}${!hide&&nb?` · ${nb} ${nb===1?'comprado':'comprados'}`:''}</span></div>
     <div class="pacts"><button class="icon" data-ren="${esc(p.id)}" aria-label="Cambiar nombre de ${esc(p.nombre)}">${IC.edit}</button><button class="icon" data-pdel="${esc(p.id)}" aria-label="Quitar a ${esc(p.nombre)}">${IC.del}</button></div></div>
-    <div class="grid">${mine.map((g,i)=>card(g,i+pi)).join('')}<button class="newcard" data-add="${esc(p.id)}">+ Agregar regalo para ${esc(p.nombre)}</button></div></section>`;
+    ${hide&&mine.length?'<p class="secret">Esta es tu lista. Lo que otras personas ya compraron para ti queda oculto, para no arruinar la sorpresa.</p>':''}<div class="grid">${mine.map((g,i)=>card(g,i+pi,hide)).join('')}<button class="newcard" data-add="${esc(p.id)}">+ Agregar regalo para ${esc(p.nombre)}</button></div></section>`;
   }).join('');
 }
 
@@ -324,6 +351,7 @@ $('#list').addEventListener('click',async e=>{
   const b=e.target.closest('button');if(!b)return;
   if('addp' in b.dataset)return openPerson();
   if(b.dataset.add)return openGift(null,b.dataset.add);
+  if(b.dataset.buy){const g=gifts.find(x=>x.id===b.dataset.buy);if(g)toggleBought(g);return}
   if(b.dataset.edit){const g=gifts.find(x=>x.id===b.dataset.edit);if(g)openGift(g);return}
   if(b.dataset.ren){const p=people.find(x=>x.id===b.dataset.ren);if(p)openPerson(p);return}
   if(b.dataset.del){const g=gifts.find(x=>x.id===b.dataset.del);if(!g)return;
@@ -333,6 +361,34 @@ $('#list').addEventListener('click',async e=>{
     if(!await ask(`¿Quitar a ${p.nombre} y sus ${n} regalos? No se puede deshacer.`))return;
     const {error}=await sb.from('personas').delete().eq('id',p.id);if(error)return fail(error);toast(p.nombre+' se quitó de la lista');await refresh()}
 });
+
+/* ---------- quién soy ---------- */
+function openWho(cb){
+  whoCb=cb||null;
+  $('#wsel').innerHTML='<option value="">Elige…</option>'+people.map(p=>`<option value="${esc(p.nombre)}">${esc(p.nombre)}</option>`).join('')+'<option value="__otra">Otra persona (no tengo lista)</option>';
+  const known=people.some(p=>p.nombre===me);$('#wsel').value=me?(known?me:'__otra'):'';
+  $('#wother').value=known?'':me;$('#wotherl').hidden=$('#wsel').value!=='__otra';
+  $('#wskip').textContent=cb?'Cancelar':'Ahora no';
+  $('#wdlg').showModal();
+}
+$('#wsel').onchange=()=>{$('#wotherl').hidden=$('#wsel').value!=='__otra';if(!$('#wotherl').hidden)$('#wother').focus()};
+$('#wskip').onclick=()=>{whoCb=null;$('#wdlg').close();render()};
+$('#wform').addEventListener('submit',e=>{
+  e.preventDefault();const v=$('#wsel').value==='__otra'?$('#wother').value.trim():$('#wsel').value;
+  if(!v){toast('Elige o escribe tu nombre');return}
+  me=v;store('regalos-yo',me);$('#wdlg').close();render();
+  const cb=whoCb;whoCb=null;if(cb)cb();
+});
+$('#me').addEventListener('click',e=>{if(e.target.id==='mechg')openWho()});
+
+async function toggleBought(g){
+  if(!g.comprado&&!me){openWho(()=>toggleBought(g));return}
+  if(g.comprado&&!await ask(`¿Desmarcar “${g.nombre}” como comprado?`))return;
+  const body=g.comprado?{comprado:false,comprado_por:null}:{comprado:true,comprado_por:me};
+  const {error}=await sb.from('regalos').update(body).eq('id',g.id);
+  if(error)return fail(error);
+  toast(body.comprado?'Marcado como comprado':'Desmarcado');await refresh();
+}
 
 /* ---------- inicio ---------- */
 render();
