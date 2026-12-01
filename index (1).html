@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lista de regalos</title>
+<script>
+/* ====== CONFIGURACIÓN: pega aquí los datos de tu proyecto Supabase ======
+   Supabase → Project Settings → API (o "Data API" / "API Keys")          */
+window.CONFIG = {
+  SUPABASE_URL: "https://tnssfetrfpgfrxnettec.supabase.co",
+  SUPABASE_KEY: "sb_publishable_o06t6MbDdC1Y1-H5X_-QBg_CuuCT--k"
+};
+/* ======================================================================= */
+</script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: limpio, amable, sin ruido; legible para todes
+   IDEA: un tablero de etiquetas de regalo en papeles pastel
+   PICTURE: la lista misma — tarjetas con foto del regalo arriba
+   COLOUR and TYPE: blanco + lavanda, menta, durazno, mantequilla; texto casi negro; Nunito
+   LAYOUT: mobile first — una columna, barra de personas deslizable, hoja inferior para editar */
+:root{color-scheme:light dark;
+--bg:light-dark(#fbfaff,#17161f);--ink:light-dark(#1b1a2e,#f4f2ff);--mute:light-dark(#46435c,#c9c5dc);
+--line:light-dark(#d9d5ea,#3a3750);--surf:light-dark(#ffffff,#211f2c);
+--pri:light-dark(#4527a0,#c9bbff);--onpri:light-dark(#ffffff,#17161f);
+--lav:light-dark(#ece7ff,#2c2742);--mint:light-dark(#daf3e6,#1f3329);--peach:light-dark(#ffe4d6,#3a2a23);--butter:light-dark(#fff2bf,#38331d);
+--danger:light-dark(#a3122a,#ffb3be);--focus:light-dark(#1b1a2e,#fff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px;border-radius:10px}
+.wrap{max-width:1180px;margin:0 auto;padding:0 16px}
+header{padding:22px 0 8px}
+h1{font-weight:800;font-size:30px;line-height:1.1;margin:0 0 4px;letter-spacing:-.01em}
+.sub{margin:0;color:var(--mute);font-size:16px}
+nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:12px 16px;max-width:1180px;margin:0 auto;scrollbar-width:none}
+.chip{flex:none;min-height:44px;padding:8px 16px;border-radius:999px;border:2px solid var(--line);background:var(--surf);font-weight:700;font-size:16px;cursor:pointer;white-space:nowrap}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chip.add{border-style:dashed;color:var(--pri);border-color:var(--pri)}
+main{padding:20px 0 96px}
+.status{font-size:15px;color:var(--mute);margin:0 0 12px;min-height:1.4em}
+.person{margin:0 0 36px}
+.phead{display:flex;align-items:center;gap:12px;margin-bottom:14px;flex-wrap:wrap}
+.av{flex:none;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:19px;color:#1b1a2e}
+.pname{flex:1 1 140px}
+.pname h2{margin:0;font-size:22px;font-weight:800;line-height:1.2;overflow-wrap:anywhere}
+.pname span{font-size:15px;color:var(--mute)}
+.pacts{display:flex;gap:4px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+.card{background:var(--surf);border:1.5px solid var(--line);border-radius:18px;overflow:hidden;display:flex;flex-direction:column}
+.pic{aspect-ratio:4/3;display:grid;place-items:center;position:relative}
+.pic img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.pic .dom{font-weight:700;font-size:15px;color:#1b1a2e;background:rgba(255,255,255,.75);padding:4px 12px;border-radius:999px;max-width:85%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pic svg{width:56px;height:56px;opacity:.55}
+.body{padding:14px 16px 12px;display:flex;flex-direction:column;gap:4px;flex:1}
+.body h3{margin:0;font-size:18px;font-weight:800;line-height:1.3;overflow-wrap:anywhere}
+.price{font-size:20px;font-weight:800;white-space:nowrap}
+.price.none{font-size:15px;font-weight:600;color:var(--mute)}
+.note{margin:0;font-size:15px;color:var(--mute);overflow-wrap:anywhere}
+.cacts{display:flex;gap:8px;align-items:center;margin-top:auto;padding-top:10px;flex-wrap:wrap}
+.btn{min-height:44px;padding:8px 18px;border-radius:12px;border:0;background:var(--pri);color:var(--onpri);font-weight:800;font-size:16px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.btn.sec{background:transparent;color:var(--ink);border:2px solid var(--line)}
+.btn.danger{background:var(--danger);color:var(--onpri)}
+.buy{flex:1;white-space:nowrap}
+.icon{width:44px;height:44px;border-radius:12px;border:0;background:transparent;cursor:pointer;display:grid;place-items:center;color:var(--mute)}
+.icon:hover{background:var(--lav);color:var(--ink)}
+.icon svg{width:22px;height:22px}
+.newcard{border:2px dashed var(--pri);border-radius:18px;min-height:88px;background:transparent;color:var(--pri);font-weight:800;font-size:17px;cursor:pointer}
+.empty{text-align:center;padding:40px 16px;background:var(--lav);border-radius:20px}
+.empty b{display:block;font-size:21px;margin-bottom:6px}
+.empty p{margin:0 0 16px;color:var(--mute)}
+.fab{position:fixed;right:16px;bottom:16px;z-index:6;box-shadow:0 8px 24px rgba(40,20,120,.25);border-radius:999px;padding:12px 22px;min-height:52px}
+dialog{border:0;padding:0;background:var(--surf);color:var(--ink);width:100%;max-width:100%;margin:auto 0 0;border-radius:22px 22px 0 0;max-height:92dvh}
+dialog::backdrop{background:rgba(27,26,46,.5)}
+.sheet{padding:20px 16px 24px;display:grid;gap:14px}
+.sheet h2{margin:0;font-size:22px;font-weight:800}
+label{display:grid;gap:6px;font-weight:700;font-size:15px}
+label small{font-weight:600;color:var(--mute)}
+input[type=text],input[inputmode]{min-height:48px;padding:10px 14px;border:2px solid var(--line);border-radius:12px;background:var(--bg);font-size:17px;width:100%}
+input:focus{border-color:var(--pri)}
+.drop{border:2px dashed var(--line);border-radius:14px;min-height:120px;display:grid;place-items:center;text-align:center;padding:12px;cursor:pointer;background:var(--bg);position:relative;overflow:hidden;color:var(--mute);font-weight:700}
+.drop.has{aspect-ratio:4/3;padding:0}
+.drop img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.drop input{position:absolute;width:1px;height:1px;opacity:0}
+.imgacts{display:flex;gap:8px;flex-wrap:wrap}
+.hint{font-size:14px;color:var(--mute);margin:0}
+.sacts{display:flex;gap:10px;flex-wrap:wrap}
+.sacts .btn{flex:1 1 140px}
+.toast{position:fixed;left:16px;right:16px;bottom:84px;z-index:9;background:var(--ink);color:var(--bg);padding:12px 16px;border-radius:12px;font-weight:700;text-align:center;opacity:0;pointer-events:none;transition:opacity .2s}
+.toast.on{opacity:1}
+[hidden]{display:none!important}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media(min-width:520px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}h1{font-size:36px}}
+@media(min-width:720px){dialog{max-width:520px;margin:auto;border-radius:22px}.toast{left:50%;right:auto;transform:translateX(-50%);bottom:24px}.wrap,.chips{padding-inline:24px}}
+@media(min-width:860px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(min-width:1120px){.grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}}
+</style>
+</head>
+<body>
+<header class="wrap">
+  <h1>Lista de regalos</h1>
+  <p class="sub">Cada persona anota lo que le gustaría recibir. Todes pueden ver y editar.</p>
+</header>
+<nav aria-label="Personas"><div class="chips" id="chips"></div></nav>
+<main class="wrap">
+  <p class="status" id="status" aria-live="polite">Cargando listas…</p>
+  <div id="list"></div>
+</main>
+<button class="btn fab" id="fab" hidden>+ Regalo</button>
+
+<dialog id="gdlg" aria-labelledby="gtitle">
+  <form class="sheet" id="gform" novalidate>
+    <h2 id="gtitle">Nuevo regalo</h2>
+    <label>¿Para quién?<select id="gwho" style="min-height:48px;padding:10px 14px;border:2px solid var(--line);border-radius:12px;background:var(--bg);font-size:17px;color:var(--ink)"></select></label>
+    <label>Regalo<input type="text" id="gname" maxlength="120" required placeholder="Ej: Audífonos inalámbricos" autocomplete="off"></label>
+    <label><span>Precio <small>en pesos, opcional</small></span><input inputmode="numeric" id="gprice" placeholder="25.000" autocomplete="off"></label>
+    <label><span>Link de compra <small>opcional</small></span><input inputmode="url" id="glink" placeholder="https://tienda.cl/producto" autocomplete="off"></label>
+    <div style="display:grid;gap:6px">
+      <span style="font-weight:700;font-size:15px">Imagen <small style="font-weight:600;color:var(--mute)">opcional</small></span>
+      <label class="drop" id="drop"><input type="file" id="gfile" accept="image/*"><span id="droptxt">Toca para elegir una foto<br><small>o pega una imagen copiada</small></span></label>
+      <div class="imgacts" id="imgacts" hidden><button type="button" class="btn sec" id="imgchange">Cambiar</button><button type="button" class="btn sec" id="imgdel">Quitar imagen</button></div>
+      <p class="hint" id="imghint">Consejo: en la tienda, mantén presionada la foto del producto, cópiala o guárdala, y súbela aquí.</p>
+    </div>
+    <label><span>Nota <small>talla, color, etc.</small></span><input type="text" id="gnote" maxlength="200" autocomplete="off"></label>
+    <div class="sacts"><button type="button" class="btn sec" id="gcancel">Cancelar</button><button type="submit" class="btn" id="gsave">Guardar</button></div>
+  </form>
+</dialog>
+
+<dialog id="pdlg" aria-labelledby="ptitle">
+  <form class="sheet" id="pform" novalidate>
+    <h2 id="ptitle">Agregar persona</h2>
+    <label>Nombre<input type="text" id="pname" maxlength="60" required autocomplete="off"></label>
+    <div class="sacts"><button type="button" class="btn sec" id="pcancel">Cancelar</button><button type="submit" class="btn">Guardar</button></div>
+  </form>
+</dialog>
+
+<dialog id="kdlg" aria-labelledby="ktitle">
+  <form class="sheet" id="kform" novalidate>
+    <h2 id="ktitle">Clave de la lista</h2>
+    <p class="hint" style="font-size:16px">Escribe la clave que te compartieron para ver y editar los regalos.</p>
+    <label>Clave<input type="text" id="kval" autocomplete="off" autocapitalize="off" spellcheck="false" required></label>
+    <p class="hint" id="kerr" role="alert" style="color:var(--danger);font-weight:700"></p>
+    <div class="sacts"><button type="submit" class="btn" id="kbtn">Entrar</button></div>
+  </form>
+</dialog>
+
+<dialog id="cdlg" aria-labelledby="cmsg">
+  <div class="sheet"><h2 id="cmsg"></h2><div class="sacts"><button class="btn sec" id="cno">Cancelar</button><button class="btn danger" id="cyes">Eliminar</button></div></div>
+</dialog>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const clp=new Intl.NumberFormat('es-CL',{style:'currency',currency:'CLP',maximumFractionDigits:0});
+const tones=['--lav','--mint','--peach','--butter'];
+const IC={edit:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/></svg>',
+del:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>',
+gift:'<svg viewBox="0 0 24 24" fill="none" stroke="#1b1a2e" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="9" width="18" height="12" rx="2"/><path d="M3 13h18M12 9v12M12 9c-2-4-6-4-6-1.5S10 9 12 9zm0 0c2-4 6-4 6-1.5S14 9 12 9z"/></svg>'};
+const BUCKET='regalos';
+let sb=null,people=[],gifts=[],filter='all',cur=null,newBlob=null,newURL=null,dropImg=false,renaming=null;
+
+function store(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch{}}
+function load(k){try{return localStorage.getItem(k)}catch{return null}}
+function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),2600)}
+function ask(msg){return new Promise(res=>{const d=$('#cdlg');$('#cmsg').textContent=msg;const done=v=>{d.close();res(v)};$('#cyes').onclick=()=>done(true);$('#cno').onclick=()=>done(false);d.showModal()})}
+function fixLink(u){u=(u||'').trim();if(!u)return'';if(!/^https?:\/\//i.test(u))u='https://'+u;u=u.replace(/^http:/i,'https:');try{return new URL(u).href}catch{return null}}
+function host(u){try{return new URL(u).hostname.replace(/^www\./,'')}catch{return''}}
+function parsePrice(v){const n=String(v||'').replace(/[^\d]/g,'');return n?Number(n):null}
+function tone(i){return `var(${tones[i%tones.length]})`}
+const okImg=u=>typeof u==='string'&&u.startsWith(CONFIG.SUPABASE_URL+'/storage/v1/object/public/')?u:'';
+function fail(e){console.error(e);toast(/fetch|network/i.test(e?.message||'')?'Sin conexión, intenta de nuevo':'No se pudo guardar, intenta de nuevo')}
+
+/* ---------- conexión ---------- */
+function connect(clave){
+  sb=supabase.createClient(CONFIG.SUPABASE_URL,CONFIG.SUPABASE_KEY,{auth:{persistSession:false},global:{headers:{'x-clave':clave}}});
+}
+async function checkKey(clave){
+  connect(clave);
+  const {data,error}=await sb.rpc('clave_ok');
+  if(error)throw error;
+  return data===true;
+}
+function askKey(msg){
+  $('#kerr').textContent=msg||'';$('#kval').value='';$('#kdlg').showModal();$('#kval').focus();
+}
+$('#kdlg').addEventListener('cancel',e=>e.preventDefault());
+$('#kform').addEventListener('submit',async e=>{
+  e.preventDefault();const k=$('#kval').value.trim();if(!k)return;
+  const b=$('#kbtn');b.disabled=true;b.textContent='Revisando…';
+  try{
+    if(await checkKey(k)){store('regalos-clave',k);$('#kdlg').close();await refresh(true)}
+    else $('#kerr').textContent='Esa clave no es correcta.';
+  }catch(err){console.error(err);$('#kerr').textContent='No se pudo conectar. Revisa la configuración o tu internet.'}
+  finally{b.disabled=false;b.textContent='Entrar'}
+});
+
+async function refresh(first){
+  if(!sb)return;
+  const [p,g]=await Promise.all([
+    sb.from('personas').select('*').order('creado'),
+    sb.from('regalos').select('*').order('creado')
+  ]);
+  if(p.error||g.error){if(first)$('#status').textContent='No se pudieron cargar las listas. Recarga más tarde.';return}
+  people=p.data;gifts=g.data;
+  if(filter!=='all'&&!people.some(x=>x.id===filter))filter='all';
+  $('#status').textContent='';
+  if(!document.querySelector('dialog[open]'))render();
+}
+
+/* ---------- vista ---------- */
+function renderChips(){
+  const b=(id,l)=>`<button class="chip" data-f="${esc(id)}" aria-pressed="${filter===id}">${esc(l)}</button>`;
+  $('#chips').innerHTML=b('all','Todes')+people.map(p=>b(p.id,p.nombre)).join('')+(sb?'<button class="chip add" id="addp">+ Persona</button>':'');
+  $('#fab').hidden=!sb||!people.length;
+}
+function card(g,i){
+  const img=okImg(g.img_url);const h=g.link?host(g.link):'';
+  const pic=`<div class="pic" style="background:${tone(i)}">${img?`<img src="${esc(img)}" alt="Foto de ${esc(g.nombre)}" loading="lazy">`:(h?`<span class="dom">${esc(h)}</span>`:IC.gift)}</div>`;
+  const price=typeof g.precio==='number'?`<div class="price">${esc(clp.format(g.precio))}</div>`:'<div class="price none">Sin precio</div>';
+  const buy=g.link&&/^https:\/\//.test(g.link)?`<a class="btn buy" href="${esc(g.link)}" target="_blank" rel="noopener noreferrer">Ver en tienda<span class="sr"> (abre en otra pestaña)</span> ↗</a>`:'<span style="flex:1"></span>';
+  return `<article class="card">${pic}<div class="body"><h3>${esc(g.nombre)}</h3>${price}${g.nota?`<p class="note">${esc(g.nota)}</p>`:''}<div class="cacts">${buy}<button class="icon" data-edit="${esc(g.id)}" aria-label="Editar ${esc(g.nombre)}">${IC.edit}</button><button class="icon" data-del="${esc(g.id)}" aria-label="Eliminar ${esc(g.nombre)}">${IC.del}</button></div></div></article>`;
+}
+function render(){
+  renderChips();
+  const L=$('#list');
+  if(!sb){L.innerHTML='';return}
+  if(!people.length){L.innerHTML='<div class="empty"><b>Aún no hay nadie en la lista</b><p>Empieza agregando a la primera persona.</p><button class="btn" data-addp>+ Agregar persona</button></div>';return}
+  const shown=filter==='all'?people:people.filter(p=>p.id===filter);
+  L.innerHTML=shown.map(p=>{
+    const pi=people.indexOf(p);const mine=gifts.filter(g=>g.persona_id===p.id);
+    return `<section class="person" aria-labelledby="h-${esc(p.id)}"><div class="phead"><span class="av" style="background:${tone(pi)}" aria-hidden="true">${esc((p.nombre||'?').trim().charAt(0).toUpperCase())}</span>
+    <div class="pname"><h2 id="h-${esc(p.id)}">${esc(p.nombre)}</h2><span>${mine.length} ${mine.length===1?'regalo':'regalos'}</span></div>
+    <div class="pacts"><button class="icon" data-ren="${esc(p.id)}" aria-label="Cambiar nombre de ${esc(p.nombre)}">${IC.edit}</button><button class="icon" data-pdel="${esc(p.id)}" aria-label="Quitar a ${esc(p.nombre)}">${IC.del}</button></div></div>
+    <div class="grid">${mine.map((g,i)=>card(g,i+pi)).join('')}<button class="newcard" data-add="${esc(p.id)}">+ Agregar regalo para ${esc(p.nombre)}</button></div></section>`;
+  }).join('');
+}
+
+/* ---------- imagen ---------- */
+function setPreview(src){
+  const d=$('#drop');d.querySelectorAll('img').forEach(x=>x.remove());
+  if(src){const im=new Image();im.src=src;im.alt='Vista previa';d.appendChild(im);d.classList.add('has');$('#droptxt').hidden=true;$('#imgacts').hidden=false}
+  else{d.classList.remove('has');$('#droptxt').hidden=false;$('#imgacts').hidden=true}
+}
+function takeFile(f){
+  if(!f||!/^image\//.test(f.type)){toast('Ese archivo no es una imagen');return}
+  if(f.size>20*1024*1024){toast('La imagen pesa más de 20 MB');return}
+  if(newURL)URL.revokeObjectURL(newURL);newBlob=f;newURL=URL.createObjectURL(f);dropImg=false;setPreview(newURL);
+}
+/* achica la foto a máx. 1200 px y la pasa a JPEG para que suba rápido desde el celular */
+async function shrink(file){
+  try{
+    const bmp=await createImageBitmap(file);const s=Math.min(1,1200/Math.max(bmp.width,bmp.height));
+    const c=document.createElement('canvas');c.width=Math.round(bmp.width*s);c.height=Math.round(bmp.height*s);
+    const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(bmp,0,0,c.width,c.height);
+    return await new Promise(r=>c.toBlob(b=>r(b||file),'image/jpeg',.82));
+  }catch{return file}
+}
+async function upload(file){
+  const blob=await shrink(file);
+  const path=`${Date.now()}-${Math.random().toString(36).slice(2,8)}.jpg`;
+  const {error}=await sb.storage.from(BUCKET).upload(path,blob,{contentType:'image/jpeg',upsert:false});
+  if(error)throw error;
+  return sb.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
+}
+$('#gfile').onchange=e=>takeFile(e.target.files[0]);
+$('#imgchange').onclick=()=>$('#gfile').click();
+$('#imgdel').onclick=()=>{newBlob=null;dropImg=true;setPreview(null);$('#gfile').value=''};
+$('#gdlg').addEventListener('paste',e=>{const it=[...(e.clipboardData?.items||[])].find(i=>i.type.startsWith('image/'));if(it){e.preventDefault();takeFile(it.getAsFile())}});
+$('#drop').addEventListener('dragover',e=>e.preventDefault());
+$('#drop').addEventListener('drop',e=>{e.preventDefault();takeFile(e.dataTransfer.files[0])});
+
+/* ---------- formularios ---------- */
+function openGift(g,personId){
+  cur=g;newBlob=null;dropImg=false;if(newURL){URL.revokeObjectURL(newURL);newURL=null}
+  $('#gtitle').textContent=g?'Editar regalo':'Nuevo regalo';
+  $('#gwho').innerHTML=people.map(p=>`<option value="${esc(p.id)}">${esc(p.nombre)}</option>`).join('');
+  $('#gwho').value=g?g.persona_id:(personId||(filter!=='all'?filter:people[0]?.id));
+  $('#gname').value=g?.nombre||'';$('#gprice').value=g&&typeof g.precio==='number'?g.precio.toLocaleString('es-CL'):'';
+  $('#glink').value=g?.link||'';$('#gnote').value=g?.nota||'';$('#gfile').value='';
+  setPreview(g&&okImg(g.img_url));
+  $('#gdlg').showModal();$('#gname').focus();
+}
+$('#gcancel').onclick=()=>{$('#gdlg').close();render()};
+$('#gprice').addEventListener('input',e=>{const n=parsePrice(e.target.value);e.target.value=n==null?'':n.toLocaleString('es-CL')});
+$('#gform').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const nombre=$('#gname').value.trim();if(!nombre){$('#gname').focus();toast('Escribe el nombre del regalo');return}
+  const link=fixLink($('#glink').value);if(link===null){$('#glink').focus();toast('El link no parece válido');return}
+  const btn=$('#gsave');btn.disabled=true;btn.textContent='Guardando…';
+  try{
+    let img_url=cur?.img_url||null;
+    if(newBlob)img_url=await upload(newBlob);
+    if(dropImg)img_url=null;
+    const body={nombre,precio:parsePrice($('#gprice').value),link:link||null,nota:$('#gnote').value.trim()||null,persona_id:$('#gwho').value,img_url};
+    const q=cur?sb.from('regalos').update(body).eq('id',cur.id):sb.from('regalos').insert(body);
+    const {error}=await q;if(error)throw error;
+    $('#gdlg').close();toast(cur?'Cambios guardados':'Regalo agregado');await refresh();
+  }catch(err){fail(err)}
+  finally{btn.disabled=false;btn.textContent='Guardar'}
+});
+
+function openPerson(p){renaming=p||null;$('#ptitle').textContent=p?'Cambiar nombre':'Agregar persona';$('#pname').value=p?.nombre||'';$('#pdlg').showModal();$('#pname').focus()}
+$('#pcancel').onclick=()=>{$('#pdlg').close();render()};
+$('#pform').addEventListener('submit',async e=>{
+  e.preventDefault();const n=$('#pname').value.trim();if(!n){toast('Escribe un nombre');return}
+  try{
+    if(renaming){const {error}=await sb.from('personas').update({nombre:n}).eq('id',renaming.id);if(error)throw error}
+    else{const {data,error}=await sb.from('personas').insert({nombre:n}).select().single();if(error)throw error;filter=data.id}
+    $('#pdlg').close();toast(renaming?'Nombre actualizado':n+' se agregó a la lista');await refresh();
+  }catch(err){fail(err)}
+});
+
+$('#chips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.id==='addp'){openPerson();return}filter=b.dataset.f;render();window.scrollTo({top:0})});
+$('#fab').onclick=()=>openGift(null);
+$('#list').addEventListener('click',async e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if('addp' in b.dataset)return openPerson();
+  if(b.dataset.add)return openGift(null,b.dataset.add);
+  if(b.dataset.edit){const g=gifts.find(x=>x.id===b.dataset.edit);if(g)openGift(g);return}
+  if(b.dataset.ren){const p=people.find(x=>x.id===b.dataset.ren);if(p)openPerson(p);return}
+  if(b.dataset.del){const g=gifts.find(x=>x.id===b.dataset.del);if(!g)return;
+    if(!await ask(`¿Eliminar “${g.nombre}”?`))return;
+    const {error}=await sb.from('regalos').delete().eq('id',g.id);if(error)return fail(error);toast('Regalo eliminado');await refresh();return}
+  if(b.dataset.pdel){const p=people.find(x=>x.id===b.dataset.pdel);if(!p)return;const n=gifts.filter(g=>g.persona_id===p.id).length;
+    if(!await ask(`¿Quitar a ${p.nombre} y sus ${n} regalos? No se puede deshacer.`))return;
+    const {error}=await sb.from('personas').delete().eq('id',p.id);if(error)return fail(error);toast(p.nombre+' se quitó de la lista');await refresh()}
+});
+
+/* ---------- inicio ---------- */
+render();
+(async()=>{
+  if(!window.supabase||!CONFIG.SUPABASE_URL.includes('.supabase.co')||CONFIG.SUPABASE_KEY.startsWith('PEGA')){
+    $('#status').textContent='Falta configurar Supabase: edita SUPABASE_URL y SUPABASE_KEY al inicio de index.html.';return}
+  const saved=load('regalos-clave');
+  if(saved){try{if(await checkKey(saved)){await refresh(true);}else{store('regalos-clave',null);sb=null;askKey('La clave cambió. Escribe la nueva.')}}catch{$('#status').textContent='No se pudo conectar. Revisa tu internet.'}}
+  else{$('#status').textContent='';askKey()}
+  /* revisa cambios de otras personas cada 20 s y al volver a la pestaña */
+  setInterval(()=>{if(document.visibilityState==='visible')refresh()},20000);
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')refresh()});
+})();
+}
+</script>
+</body>
+</html>
